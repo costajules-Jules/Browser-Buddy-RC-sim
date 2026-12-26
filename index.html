@@ -134,7 +134,7 @@ body.touch #alt{left:calc(50% + 6px)}
 <div id="stage"><div id="map"></div><canvas id="fx"></canvas><canvas id="hud"></canvas></div>
 
 <aside id="setup">
-  <header><div><h1>Drone Simulator</h1><p>Pick a place anywhere on Earth and fly it. <span style="white-space:nowrap">Version 10</span></p></div>
+  <header><div><h1>Drone Simulator</h1><p>Pick a place anywhere on Earth and fly it. <span style="white-space:nowrap">Version 12</span></p></div>
     <div class="row"><button class="btn sm" data-act="full">Fullscreen</button><button class="btn sm quit" data-act="quit">QUIT</button></div></header>
   <div class="scroll">
     <section>
@@ -190,7 +190,7 @@ body.touch #alt{left:calc(50% + 6px)}
       <div class="row"><button class="btn sm" id="defpad">Restore default controls</button></div>
       <p class="note">No gamepad? Keyboard works too: W S A D for throttle and turn, arrow keys for forward, back, left and right.</p>
     </section>
-    <section><h2>System check</h2><dl id="checks"></dl><p class="note">Version 10 - 26 December 2026</p></section>
+    <section><h2>System check</h2><dl id="checks"></dl><p class="note">Version 12 - 26 December 2026</p></section>
   </div>
   <div id="go"><button id="fly" disabled>Loading map engine</button></div>
 </aside>
@@ -237,7 +237,7 @@ if(!S.ax)S.ax=defAx(S.stick); S.bt={...defBt(),...(S.bt||{})};
 
 /* ---------- places ---------- */
 // name, lat, lon, and the way the drone faces at take-off (degrees, north if left out). One item alone is a heading.
-const PLACES=[['South Africa'],['V&A Waterfront, Cape Town',-33.9036,18.4208],['Lion\'s Head',-33.9353,18.3890],['Chapman\'s Peak Drive',-34.0880,18.3590],['Cape Point',-34.3530,18.4900],['Jonkershoek, Stellenbosch',-33.97664,18.94153,120],['Paarl Rock',-33.74566,18.95109],['Hermanus Old Harbour',-34.4203,19.2430],['Amanzimtoti',-30.05196,30.88983],['Cornwall Hill, Irene',-25.8708,28.2411],['Union Buildings, Pretoria',-25.74345,28.21111],['Johannesburg CBD',-26.2045,28.0460],['Drakensberg Amphitheatre',-28.7300,28.9200],['Blyde River Canyon',-24.5710,30.7980],['Rest of the world'],['Attalens, Switzerland',46.49655,6.85383],['Halland, Sweden',56.575369,13.080137],['Eiffel Tower, Paris',48.8558,2.2985],['Luz Stadium, Lisbon',38.75267,-9.18231,270],['Wroclaw Stadium, Poland',51.13981,16.94123,47],['Christ the Redeemer, Rio',-22.95186,-43.21003,270],['Lumen Field, Seattle',47.59701,-122.33249,165],['Manhattan, New York',40.70295,-74.01544,35],['Grand Canyon',36.0580,-112.1400],['Matterhorn, Zermatt',45.9835,7.6900]];
+const PLACES=[['South Africa'],['V&A Waterfront, Cape Town',-33.9036,18.4208],['Lion\'s Head',-33.9353,18.3890],['Chapman\'s Peak Drive',-34.09534,18.35928,170],['Chapman\'s Peak, up top',-34.0880,18.3590],['Cape Point',-34.3530,18.4900],['Jonkershoek, Stellenbosch',-33.97664,18.94153,120],['Paarl Rock',-33.74566,18.95109],['Hermanus Old Harbour',-34.4203,19.2430],['Amanzimtoti',-30.05196,30.88983],['Cornwall Hill, Irene',-25.8708,28.2411],['Union Buildings, Pretoria',-25.74345,28.21111],['Johannesburg CBD',-26.2045,28.0460],['Drakensberg Amphitheatre',-28.7300,28.9200],['Blyde River Canyon',-24.5710,30.7980],['Rest of the world'],['Attalens, Switzerland',46.49655,6.85383],['Halland, Sweden',56.575369,13.080137],['Eiffel Tower, Paris',48.8558,2.2985],['Luz Stadium, Lisbon',38.75267,-9.18231,270],['Wroclaw Stadium, Poland',51.13981,16.94123,47],['Christ the Redeemer, Rio',-22.95186,-43.21003,270],['Lumen Field, Seattle',47.59701,-122.33249,165],['Manhattan, New York',40.70295,-74.01544,35],['Grand Canyon',36.0580,-112.1400],['Matterhorn, Zermatt',45.9835,7.6900]];
 PLACES.forEach(p=>{if(p.length<2){const h=document.createElement('h3');h.textContent=p[0];$('places').append(h);return}const b=document.createElement('button');b.textContent=p[0];b.onclick=()=>pick(p[1],p[2],p[0],true);$('places').append(b)});
 function pick(lat,lon,name,move){
   S.lat=clamp(lat,-84,84);S.lon=lon;S.name=name;save();
@@ -330,6 +330,19 @@ function repair(h,cell){
   // ground that is level all round, which real cliffs and peaks never do, so that is the test. The holes are then filled in.
   const N=256,R=clamp(Math.round(150/cell),4,16),S=clamp(3.4*cell,35,200),D=Math.max(25,.6*cell),D1=clamp(5*cell,40,200),bad=new Uint8Array(65536),ring=[],m=new Float32Array(24);let total=0;
   for(let i=0;i<16;i++){const a=i/16*Math.PI*2;ring.push([Math.round(Math.cos(a)*R),Math.round(Math.sin(a)*R)])}for(let i=0;i<8;i++){const a=(i+.5)/8*Math.PI*2;ring.push([Math.round(Math.cos(a)*R*1.6),Math.round(Math.sin(a)*R*1.6)])}
+  const cl=q=>q<0?0:q>255?255:q;
+  // fill marked points smoothly from the good ground round them
+  const fill=()=>{let todo=[];for(let i=0;i<65536;i++)if(bad[i])todo.push(i);const all=todo;
+    while(todo.length){const left=[],set=[];for(const i of todo){const x=i&255,y=i>>8;let s=0,c=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const X=x+a,Y=y+b;if(X<0||Y<0||X>255||Y>255)continue;const j=Y*N+X;if(!bad[j]){s+=h[j];c++}}if(c)set.push(i,s/c);else left.push(i)}
+      if(!set.length)break;for(let k=0;k<set.length;k+=2){h[set[k]]=set[k+1];bad[set[k]]=0}todo=left}
+    for(let g=0;g<12;g++)for(const i of all){const x=i&255,y=i>>8;h[i]=(h[y*N+cl(x-1)]+h[y*N+cl(x+1)]+h[cl(y-1)*N+x]+h[cl(y+1)*N+x])/4}bad.fill(0)};
+  // First, jumps no cliff on Earth makes at this scale. They come with ripples of false height, so all rough ground close by goes too.
+  const J=clamp(4.5*cell,200,600),near=clamp(Math.round(130/cell),5,24),rough=Math.max(18,.35*cell),zone=new Uint8Array(65536);let hits=0;
+  for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++)for(const j of [x<255?i+1:i,y<255?i+N:i])if(Math.abs(h[i]-h[j])>J){hits++;bad[i]=bad[j]=1;
+    for(let Y=cl(y-near);Y<=cl(y+near);Y++)zone.fill(1,Y*N+cl(x-near),Y*N+cl(x+near)+1)}
+  if(hits){const mark=[];for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++)if(zone[i]){const v=Math.max(0,h[i]);for(const j of [y*N+cl(x+1),y*N+cl(x-1),cl(y+1)*N+x,cl(y-1)*N+x])if(Math.abs(v-Math.max(0,h[j]))>rough||h[i]<-60){mark.push(i);break}}
+    for(const i of mark)for(let b=-1;b<2;b++)for(let a=-1;a<2;a++)bad[cl((i>>8)+b)*N+cl((i&255)+a)]=1;
+    for(let i=0;i<65536;i++){if(bad[i])total++;else if(h[i]<0)h[i]=0}fill()}
   for(let pass=0;pass<4;pass++){if(pass===2)for(let i=0;i<65536;i++)if(h[i]<0)h[i]=0;
     const steep=new Uint8Array(65536);let any=0;
     for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){if(x<255&&Math.abs(h[i]-h[i+1])>S){steep[i]=steep[i+1]=1;any++}if(y<255&&Math.abs(h[i]-h[i+N])>S){steep[i]=steep[i+N]=1;any++}}
@@ -340,13 +353,10 @@ function repair(h,cell){
     for(let i=0;i<65536;i++)if(steep[i]&&off(i&255,i>>8,.3,D1)){bad[i]=1;edge.push(i);n++}
     for(let g=0;g<R&&edge.length;g++){const next=[];for(const i of edge){const x=i&255,y=i>>8;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const X=x+a,Y=y+b;if(X<0||Y<0||X>255||Y>255)continue;const j=Y*N+X;if(!bad[j]&&off(X,Y,.45,D)){bad[j]=1;next.push(j);n++}}}edge=next}
     if(!n&&pass>1)break;if(!n)continue;total+=n;
-    let todo=[];for(let i=0;i<65536;i++)if(bad[i])todo.push(i);
-    while(todo.length){const left=[],set=[];for(const i of todo){const x=i&255,y=i>>8;let s=0,c=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const X=x+a,Y=y+b;if(X<0||Y<0||X>255||Y>255)continue;const j=Y*N+X;if(!bad[j]){s+=h[j];c++}}if(c)set.push(i,s/c);else left.push(i)}
-      if(!set.length)break;for(let k=0;k<set.length;k+=2){h[set[k]]=set[k+1];bad[set[k]]=0}todo=left}
-    bad.fill(0);
+    fill();
   }
   // then lone towers and pits: higher (or lower) than everything two or three steps away, all the way round
-  for(const [w,t] of [[2,1],[3,1.25],[2,1]]){const T=clamp(1.5*cell,40,150)*t,cl=q=>q<0?0:q>255?255:q;
+  for(const [w,t] of [[2,1],[3,1.25],[2,1]]){const T=clamp(1.5*cell,40,150)*t;
     for(let pass=0;pass<3;pass++){const o=h.slice();let n=0;
       for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,v=o[i],xa=y*N+cl(x-w),xb=y*N+cl(x+w),ya=cl(y-w)*N,yb=cl(y+w)*N;if(Math.abs(v-o[xa])<T&&Math.abs(v-o[xb])<T)continue;
         let lo=1e9,hi=-1e9,c=0;for(let k=-w;k<=w;k++){const X=cl(x+k),Y=cl(y+k)*N;for(let e=0;e<4;e++){const u=e===0?o[ya+X]:e===1?o[yb+X]:e===2?o[Y+cl(x-w)]:o[Y+cl(x+w)];if(e===0&&y<w||e===1&&y>255-w||e===2&&x<w||e===3&&x>255-w)continue;if(u<lo)lo=u;if(u>hi)hi=u;m[c%24]=u;c++}}
@@ -395,7 +405,7 @@ const mercLat=y=>(2*Math.atan(Math.exp(Math.PI*(1-2*y)))-Math.PI/2)/RAD;
 function demAt(lng,lat){ // bilinear, best level we have
   const mx=(lng+180)/360,my=mercY(lat);
   for(let z=DZ;z>=8;z--){
-    const n=2**z*256,px=mx*n-.5,py=my*n-.5,x0=Math.floor(px),y0=Math.floor(py),fx=px-x0,fy=py-y0;
+    const n=2**z*256,px=mx*n,py=my*n,x0=Math.floor(px),y0=Math.floor(py),fx=px-x0,fy=py-y0;
     const g=(x,y)=>{const t=dem.get(z+'/'+(x>>8)+'/'+(y>>8));return t?t[(y&255)*256+(x&255)]:NaN};
     const a=g(x0,y0);if(a!==a)continue;let b=g(x0+1,y0),c=g(x0,y0+1),d=g(x0+1,y0+1);if(b!==b)b=a;if(c!==c)c=a;if(d!==d)d=b;
     return lerp(lerp(a,b,fx),lerp(c,d,fx),fy);
@@ -496,10 +506,14 @@ async function boot(){
     // choose picture detail by true distance from the drone camera
     const pr=Object.getPrototypeOf(map.transform.getCoveringTilesDetailsProvider()),o2=pr.distanceToTile2d;
     pr.distanceToTile2d=function(x,y,t,v){return phase==='fly'?o2.call(this,cam.mx,cam.my,t,v):o2.call(this,x,y,t,v)};
+    // haze by true distance from the camera. The engine's own version whites out the ground when looking level from high places
+    const tp=Object.getPrototypeOf(map.transform),fog0=tp.calculateFogMatrix;
+    tp.calculateFogMatrix=function(id){const m=fog0.call(this,id),k=this._helper._pixelPerMeter,n=HAZE[0]*k,f=HAZE[1]*k,a=(f+n)/(f-n),b=-2*f*n/(f-n);for(let c=0;c<4;c++)m[c*4+2]=a*m[c*4+3]+(c===3?b:0);return m};
     $('fly').disabled=false;$('fly').textContent='Fly here';pick(S.lat,S.lon,S.name,true);
   });
 }
 const ratio=()=>[.7,1,Math.min(window.devicePixelRatio||1,2)][S.qual]*(S.qual<2?Math.min(window.devicePixelRatio||1,1.25):1);
+const HAZE=[3500,80000]; // metres: haze starts at about 4 times the first, and is total at the second
 const SRC=['sat','street','roads','names','dem','ofm'];
 function setLOD(on){for(const s of SRC){const q=map.getSource(s);if(q){if(on)q.calculateTileZoom=tileZoom;else delete q.calculateTileZoom}}}
 function applyMap(){const v=(l,b)=>map.setLayoutProperty(l,'visibility',b?'visible':'none');v('sat',mapStyle<2);v('street',mapStyle===2);v('roads',mapStyle===1);v('names',mapStyle===1);v('bld',S.bld&&phase!=='setup');$('bMap').textContent=MAPS[mapStyle]}
